@@ -1,0 +1,540 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import "../overspeed.css";
+
+/**
+ * OverSpeed — Calculadora de Repasse & Tuning
+ * Design: dark automotive panel with cyan/blue/yellow accents
+ * All logic ported faithfully from the original standalone HTML.
+ */
+
+const DEFAULT_SERVICES = [
+  { nome: "Pneu", max: 900, min: 700 },
+  { nome: "Chave Inglesa", max: 1500, min: 1000 },
+  { nome: "Kit Simples", max: 3000, min: 1500 },
+  { nome: "Kit Avançado", max: 5000, min: 4000 },
+  { nome: "Conserto", max: 2000, min: 1000 },
+  { nome: "Troca de Pneu", max: 900, min: 700 },
+];
+
+const PIN_KEY = "overspeed_pin";
+const DATA_KEY = "overspeed_services_custom";
+
+function fmt(n: number): string {
+  return n.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function parseBR(str: string | number): number {
+  if (typeof str !== "string") return Number(str) || 0;
+  const clean = str
+    .replace(/\./g, "")
+    .replace(",", ".")
+    .replace(/[^\d.-]/g, "");
+  return parseFloat(clean) || 0;
+}
+
+function arcPath(a0: number, a1: number, radius: number): string {
+  const cx = 130,
+    cy = 130;
+  const x0 = cx + radius * Math.cos(a0),
+    y0 = cy - radius * Math.sin(a0);
+  const x1 = cx + radius * Math.cos(a1),
+    y1 = cy - radius * Math.sin(a1);
+  const large = a0 - a1 > Math.PI ? 1 : 0;
+  return `M ${x0} ${y0} A ${radius} ${radius} 0 ${large} 1 ${x1} ${y1}`;
+}
+
+function GaugeSVG({ pct }: { pct: number }) {
+  const cx = 130,
+    cy = 130,
+    r = 100;
+  const startAngle = Math.PI;
+  const endAngle = 0;
+  const clamped = Math.max(0, Math.min(100, pct));
+  const angle = startAngle - (startAngle - endAngle) * (clamped / 100);
+
+  const trackPath = arcPath(startAngle, endAngle, r);
+  const valuePath = arcPath(startAngle, angle, r);
+
+  const needleX = cx + (r - 14) * Math.cos(angle);
+  const needleY = cy - (r - 14) * Math.sin(angle);
+
+  return (
+    <svg width="260" height="150" viewBox="0 0 260 150">
+      <path
+        d={trackPath}
+        fill="none"
+        stroke="#232a35"
+        strokeWidth="16"
+        strokeLinecap="round"
+      />
+      <path
+        d={valuePath}
+        fill="none"
+        stroke="#ffcc00"
+        strokeWidth="16"
+        strokeLinecap="round"
+      />
+      <line
+        x1={cx}
+        y1={cy}
+        x2={needleX}
+        y2={needleY}
+        stroke="#eef1f6"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <circle cx={cx} cy={cy} r="7" fill="#eef1f6" />
+      <text
+        x="10"
+        y="145"
+        fill="#7c8798"
+        fontSize="11"
+        fontFamily="Arial"
+      >
+        0%
+      </text>
+      <text
+        x="228"
+        y="145"
+        fill="#7c8798"
+        fontSize="11"
+        fontFamily="Arial"
+      >
+        100%
+      </text>
+    </svg>
+  );
+}
+
+export default function OverSpeed() {
+  // Load services from localStorage or defaults
+  const [services, setServices] = useState(() => {
+    try {
+      const saved = localStorage.getItem(DATA_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Array.isArray(parsed) &&
+          parsed.length === DEFAULT_SERVICES.length
+        ) {
+          return parsed;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+  });
+
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [editMode, setEditMode] = useState(false);
+  const [editValues, setEditValues] = useState<
+    Record<number, { max: number; min: number }>
+  >({});
+
+  // Form state
+  const [tunningCarro, setTunningCarro] = useState("0,00");
+  const [temTunning, setTemTunning] = useState(false);
+  const [taxaMod, setTaxaMod] = useState("10");
+  const [valorConcerto, setValorConcerto] = useState("0,00");
+  const [taxaCarlos, setTaxaCarlos] = useState("5");
+  const [concertoManuallyEdited, setConcertoManuallyEdited] = useState(false);
+
+  // Computed values
+  const somaServicos = Array.from(selected).reduce(
+    (acc, idx) => acc + services[idx].max,
+    0
+  );
+  const tunning = parseBR(tunningCarro);
+  const baseTotal = somaServicos + tunning;
+  const tMod = Number(taxaMod) / 100;
+  const totalFinal = temTunning ? baseTotal * tMod : baseTotal;
+  const concerto = parseBR(valorConcerto);
+  const tCarlos = Number(taxaCarlos) / 100;
+  const lucro = concerto * tCarlos;
+  const sobrou = concerto - lucro;
+
+  // Sync valorConcerto with totalFinal unless manually edited
+  useEffect(() => {
+    if (!concertoManuallyEdited) {
+      setValorConcerto(fmt(totalFinal));
+    }
+  }, [totalFinal, concertoManuallyEdited]);
+
+  const toggleService = (idx: number) => {
+    if (editMode) return;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const handleEditPencil = () => {
+    if (editMode) return;
+    let storedPin: string | null = null;
+    try {
+      storedPin = localStorage.getItem(PIN_KEY);
+    } catch {
+      /* ignore */
+    }
+
+    if (!storedPin) {
+      const newPin = prompt(
+        "Crie uma senha para proteger a edição dos valores da tabela:"
+      );
+      if (!newPin) return;
+      try {
+        localStorage.setItem(PIN_KEY, newPin);
+      } catch {
+        /* ignore */
+      }
+      alert(
+        "Senha criada! Guarde-a — ela será pedida toda vez que você quiser editar os valores."
+      );
+      storedPin = newPin;
+    }
+
+    const attempt = prompt("Digite a senha para editar os valores:");
+    if (attempt === null) return;
+    if (attempt !== storedPin) {
+      alert("Senha incorreta.");
+      return;
+    }
+
+    // Initialize edit values from current services
+    const ev: Record<number, { max: number; min: number }> = {};
+    services.forEach((s: { max: number; min: number }, idx: number) => {
+      ev[idx] = { max: s.max, min: s.min };
+    });
+    setEditValues(ev);
+    setEditMode(true);
+  };
+
+  const handleSaveEdits = () => {
+    const updated = services.map(
+      (s: { nome: string; max: number; min: number }, idx: number) => ({
+        ...s,
+        max: editValues[idx]?.max ?? s.max,
+        min: editValues[idx]?.min ?? s.min,
+      })
+    );
+    setServices(updated);
+    try {
+      localStorage.setItem(DATA_KEY, JSON.stringify(updated));
+    } catch {
+      /* ignore */
+    }
+    setEditMode(false);
+    setEditValues({});
+  };
+
+  const handleCancelEdits = () => {
+    setEditMode(false);
+    setEditValues({});
+  };
+
+  const handleTunningToggle = (on: boolean) => {
+    setTemTunning(on);
+    if (!on) {
+      setTunningCarro("0,00");
+    }
+  };
+
+  const handleTunningBlur = () => {
+    setTunningCarro(fmt(parseBR(tunningCarro)));
+  };
+
+  const handleConcertoBlur = () => {
+    setValorConcerto(fmt(parseBR(valorConcerto)));
+  };
+
+  const taxaModHint = temTunning
+    ? "(aplicada sobre o valor do concerto)"
+    : "(ativa somente com tunning)";
+
+  const cobrarLabel = temTunning
+    ? "Total a Cobrar (Valor do Concerto × Taxa de Modificação)"
+    : "Total a Cobrar (Valor do Concerto — sem tunning)";
+
+  return (
+    <div className="overspeed-body">
+      <div className="overspeed-wrap">
+        {/* HEADER */}
+        <div className="overspeed-head">
+          <h1>OVERSPEED</h1>
+          <p>Calculadora de Repasse &amp; Tuning</p>
+        </div>
+
+        {/* SECTION 1 — Tabela de Serviços */}
+        <div className="sec-label">
+          <span className="n">1</span>Tabela de Serviços
+          <button
+            id="editPencil"
+            className={`pencil-btn${editMode ? " unlocked" : ""}`}
+            title="Editar valores"
+            onClick={handleEditPencil}
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
+        </div>
+        <div className="card">
+          <div className="services">
+            {services.map(
+              (
+                s: { nome: string; max: number; min: number },
+                idx: number
+              ) => (
+                <div
+                  key={idx}
+                  className={`svc${selected.has(idx) ? " active" : ""}${
+                    editMode ? " editing" : ""
+                  }`}
+                  onClick={() => toggleService(idx)}
+                >
+                  {editMode ? (
+                    <>
+                      <b>{s.nome}</b>
+                      <div className="svc-edit-row">
+                        Max R${" "}
+                        <input
+                          type="number"
+                          step="1"
+                          value={editValues[idx]?.max ?? s.max}
+                          onChange={(e) =>
+                            setEditValues((prev) => ({
+                              ...prev,
+                              [idx]: {
+                                max: Number(e.target.value) || 0,
+                                min: prev[idx]?.min ?? s.min,
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="svc-edit-row">
+                        Min R${" "}
+                        <input
+                          type="number"
+                          step="1"
+                          value={editValues[idx]?.min ?? s.min}
+                          onChange={(e) =>
+                            setEditValues((prev) => ({
+                              ...prev,
+                              [idx]: {
+                                max: prev[idx]?.max ?? s.max,
+                                min: Number(e.target.value) || 0,
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <b>{s.nome}</b>
+                      <span className="range">
+                        Max <em>R$ {fmt(s.max)}</em> · Min R$ {fmt(s.min)}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+          {editMode && (
+            <div className="edit-bar" style={{ display: "flex" }}>
+              <span className="edit-tag">MODO EDIÇÃO</span>
+              <button
+                className="edit-btn save"
+                onClick={handleSaveEdits}
+              >
+                Salvar
+              </button>
+              <button
+                className="edit-btn cancel"
+                onClick={handleCancelEdits}
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* SECTION 2 — Tuning */}
+        <div className="sec-label">
+          <span className="n">2</span>Tuning — Total a Cobrar
+        </div>
+        <div className="card">
+          <div className="row">
+            <div className="field">
+              <label className="overspeed-label">
+                Preço Base do Serviço{" "}
+                <span className="hint">
+                  (soma dos serviços marcados)
+                </span>
+              </label>
+              <div className="inputbox">
+                <input
+                  type="text"
+                  className="overspeed-input"
+                  inputMode="decimal"
+                  value={fmt(somaServicos)}
+                  readOnly
+                />
+                <span className="suffix">R$</span>
+              </div>
+            </div>
+            <div className="field">
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={temTunning}
+                  onChange={(e) => handleTunningToggle(e.target.checked)}
+                />
+                Houve Tunning de Carro?
+              </label>
+              <div className="inputbox">
+                <input
+                  type="text"
+                  className="overspeed-input"
+                  inputMode="decimal"
+                  value={tunningCarro}
+                  disabled={!temTunning}
+                  onChange={(e) => setTunningCarro(e.target.value)}
+                  onBlur={handleTunningBlur}
+                />
+                <span className="suffix">R$</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="stat base" style={{ flex: 1 }}>
+              <div className="k">
+                Valor do Concerto (Serviços + Tunning)
+              </div>
+              <div className="v">R$ {fmt(baseTotal)}</div>
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="field">
+              <label className="overspeed-label">
+                Taxa de Modificação{" "}
+                <span className="hint">{taxaModHint}</span>
+              </label>
+              <div className="inputbox">
+                <input
+                  type="number"
+                  className="overspeed-input"
+                  min={0}
+                  max={100}
+                  step="0.1"
+                  value={taxaMod}
+                  disabled={!temTunning}
+                  onChange={(e) => setTaxaMod(e.target.value)}
+                />
+                <span className="suffix">%</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="stat cobrar" style={{ flex: 1 }}>
+              <div className="k">{cobrarLabel}</div>
+              <div className="v">R$ {fmt(totalFinal)}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ARROW */}
+        <div className="arrow-row">
+          <div className="line"></div> vai para valor do concerto{" "}
+          <div className="line"></div>
+        </div>
+
+        {/* SECTION 3 — Repasse */}
+        <div className="sec-label">
+          <span className="n">3</span>Repasse — Lucro do Carlos
+        </div>
+        <div className="card">
+          <div className="row">
+            <div className="field">
+              <label className="overspeed-label">Valor do Concerto</label>
+              <div className="inputbox">
+                <input
+                  type="text"
+                  className="overspeed-input"
+                  inputMode="decimal"
+                  value={valorConcerto}
+                  onChange={(e) => {
+                    setConcertoManuallyEdited(true);
+                    setValorConcerto(e.target.value);
+                  }}
+                  onBlur={handleConcertoBlur}
+                />
+                <span className="suffix">R$</span>
+              </div>
+            </div>
+            <div className="field">
+              <label className="overspeed-label">Taxa do Carlos</label>
+              <div className="inputbox">
+                <input
+                  type="number"
+                  className="overspeed-input"
+                  min={0}
+                  max={100}
+                  step="0.1"
+                  value={taxaCarlos}
+                  onChange={(e) => setTaxaCarlos(e.target.value)}
+                />
+                <span className="suffix">%</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="results">
+            <div className="stat lucro">
+              <div className="k">Lucro do Carlos</div>
+              <div className="v">R$ {fmt(lucro)}</div>
+            </div>
+            <div className="stat sobrou">
+              <div className="k">Total que Sobrou</div>
+              <div className="v">R$ {fmt(sobrou)}</div>
+            </div>
+          </div>
+
+          <div className="gauge-wrap">
+            <GaugeSVG pct={Number(taxaCarlos)} />
+            <div className="gauge-caption">
+              Taxa do Carlos aplicada
+            </div>
+            <div className="gauge-value">{Number(taxaCarlos)}%</div>
+          </div>
+        </div>
+
+        <footer className="overspeed-footer">
+          OverSpeed &middot; painel de repasse gerado a partir da planilha
+          Calculadora RP
+        </footer>
+      </div>
+    </div>
+  );
+}
