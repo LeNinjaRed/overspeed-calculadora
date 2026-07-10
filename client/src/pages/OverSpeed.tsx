@@ -137,7 +137,7 @@ export default function OverSpeed() {
   // Form state
   const [tunningCarro, setTunningCarro] = useState("0,00");
   const [temTunning, setTemTunning] = useState(false);
-  const [taxaMod, setTaxaMod] = useState("10");
+  const [taxaMod, setTaxaMod] = useState("140");
   const [valorConcerto, setValorConcerto] = useState("0,00");
   const [taxaCarlos, setTaxaCarlos] = useState("5");
   const [concertoManuallyEdited, setConcertoManuallyEdited] = useState(false);
