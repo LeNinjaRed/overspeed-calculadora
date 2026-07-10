@@ -8,7 +8,6 @@ import "../overspeed.css";
  */
 
 const DEFAULT_SERVICES = [
-  { nome: "Pneu", max: 900, min: 700 },
   { nome: "Chave Inglesa", max: 1500, min: 1000 },
   { nome: "Kit Simples", max: 3000, min: 1500 },
   { nome: "Kit Avançado", max: 5000, min: 4000 },
