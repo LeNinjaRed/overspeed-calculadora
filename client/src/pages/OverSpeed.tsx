@@ -73,7 +73,7 @@ function GaugeSVG({ pct }: { pct: number }) {
       <path
         d={valuePath}
         fill="none"
-        stroke="#ffcc00"
+        stroke="#00c2ff"
         strokeWidth="16"
         strokeLinecap="round"
       />
