@@ -220,6 +220,17 @@ input[readonly]{
 .stat.sobrou .v{color:var(--good);}
 
 /* GAUGE */
+.speedometer-wrap{
+  display:flex;flex-direction:column;align-items:center;
+  padding:20px 0 10px;
+  background:linear-gradient(180deg, var(--panel-2), var(--panel));
+  border:1px solid var(--line);
+  border-radius:14px;
+  margin-bottom:22px;
+}
+.speedometer-wrap svg{
+  filter:drop-shadow(0 10px 20px rgba(0,194,255,.1));
+}
 .gauge-wrap{
   display:flex;flex-direction:column;align-items:center;
   padding:8px 0 4px;
