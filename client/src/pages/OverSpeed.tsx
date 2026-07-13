@@ -702,10 +702,10 @@ export default function OverSpeed() {
 
           <div className="speedometers-container">
             <div className="speedometer-wrap">
-              <SpeedometerSVG value={totalFinal} maxValue={900000} label="Total a Cobrar" />
+              <SpeedometerSVG value={lucro} maxValue={500000} label="Lucro do Carlos" />
             </div>
             <div className="speedometer-wrap">
-              <SpeedometerSVG value={lucro} maxValue={500000} label="Lucro do Carlos" />
+              <SpeedometerSVG value={totalFinal} maxValue={900000} label="Total a Cobrar" />
             </div>
           </div>
 
