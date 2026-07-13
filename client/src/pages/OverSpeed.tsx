@@ -511,6 +511,11 @@ export default function OverSpeed() {
                             }
                           />
                         </div>
+                        {s.nome === "Reboque" && (
+                          <div className="svc-edit-note">
+                            (Quantidade em KM)
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>
@@ -519,7 +524,7 @@ export default function OverSpeed() {
                           Max <em>R$ {fmt(s.max)}</em> · Min R$ {fmt(s.min)}
                         </span>
                         <div className="qty-input-row">
-                          <label className="qty-label">Qtd:</label>
+                          <label className="qty-label">{s.nome === "Reboque" ? "KM Qtd:" : "Qtd:"}</label>
                           <input
                             type="number"
                             className="qty-input"

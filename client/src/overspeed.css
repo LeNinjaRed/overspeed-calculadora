@@ -129,6 +129,9 @@
   width:80px;background:#0d1117;border:1px solid var(--line);color:var(--text);
   font-size:12px;font-weight:700;padding:5px 6px;border-radius:6px;outline:none;font-family:inherit;
 }
+.svc-edit-note{
+  font-size:10px;color:#7c8798;margin-top:4px;font-style:italic;
+}
 .svc-edit-row input:focus{border-color:var(--cyan);}
 
 .pencil-btn{
