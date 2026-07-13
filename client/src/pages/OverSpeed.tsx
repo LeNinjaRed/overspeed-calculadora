@@ -10,9 +10,10 @@ import "../overspeed.css";
 const DEFAULT_SERVICES = [
   { nome: "Chave Inglesa", max: 1500, min: 1000 },
   { nome: "Kit Simples", max: 3000, min: 1500 },
-  { nome: "Kit Avançado", max: 5000, min: 4000 },
+  { nome: "Kit Avançado", max: 6000, min: 4000 },
   { nome: "Conserto", max: 2000, min: 1000 },
   { nome: "Troca de Pneu", max: 900, min: 700 },
+  { nome: "Reboque", max: 600, min: 400 },
 ];
 
 const PIN_KEY = "overspeed_pin";
