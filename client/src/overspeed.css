@@ -220,20 +220,33 @@ input[readonly]{
 .stat.sobrou .v{color:var(--good);}
 
 /* GAUGE */
+.speedometers-container{
+  display:grid;grid-template-columns:1fr 1fr;gap:16px;
+  margin-bottom:22px;
+}
+@media(max-width:768px){
+  .speedometers-container{
+    grid-template-columns:1fr;
+  }
+}
 .speedometer-wrap{
-  display:flex;flex-direction:column;align-items:center;
-  padding:20px 0 10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:16px 12px;
   background:linear-gradient(180deg, var(--panel-2), var(--panel));
   border:1px solid var(--line);
   border-radius:14px;
-  margin-bottom:22px;
 }
 .speedometer-wrap svg{
-  filter:drop-shadow(0 10px 20px rgba(0,194,255,.1));
+  filter:drop-shadow(0 8px 16px rgba(0,194,255,.08));
+  max-width:100%;
+  height:auto;
 }
 .gauge-wrap{
-  display:flex;flex-direction:column;align-items:center;
-  padding:8px 0 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:16px 12px;
+  background:linear-gradient(180deg, var(--panel-2), var(--panel));
+  border:1px solid var(--line);
+  border-radius:14px;
 }
 .gauge-caption{
   margin-top:8px;font-size:12px;color:#ffffff;letter-spacing:1px;text-transform:uppercase;font-weight:900;

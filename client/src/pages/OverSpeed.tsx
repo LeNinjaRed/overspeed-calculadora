@@ -108,14 +108,13 @@ function GaugeSVG({ pct }: { pct: number }) {
   );
 }
 
-function SpeedometerSVG({ value }: { value: number }) {
-  const MAX_VALUE = 900000;
-  const clamped = Math.max(0, Math.min(MAX_VALUE, value));
-  const percentage = (clamped / MAX_VALUE) * 100;
+function SpeedometerSVG({ value, maxValue = 900000, label }: { value: number; maxValue?: number; label?: string }) {
+  const clamped = Math.max(0, Math.min(maxValue, value));
+  const percentage = (clamped / maxValue) * 100;
 
-  const cx = 150,
-    cy = 150,
-    r = 120;
+  const cx = 130,
+    cy = 130,
+    r = 100;
   const startAngle = Math.PI + Math.PI / 4; // 225 degrees
   const endAngle = Math.PI / 4; // 45 degrees
   const angle = startAngle - (startAngle - endAngle) * (percentage / 100);
@@ -123,26 +122,37 @@ function SpeedometerSVG({ value }: { value: number }) {
   const trackPath = arcPath(startAngle, endAngle, r);
   const valuePath = arcPath(startAngle, angle, r);
 
-  const needleX = cx + (r - 20) * Math.cos(angle);
-  const needleY = cy - (r - 20) * Math.sin(angle);
+  const needleX = cx + (r - 18) * Math.cos(angle);
+  const needleY = cy - (r - 18) * Math.sin(angle);
 
   // Tick marks and labels
-  const ticks = [0, 100000, 200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000];
+  let ticks: number[] = [];
+  if (maxValue === 900000) {
+    ticks = [0, 100000, 200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000];
+  } else if (maxValue === 500000) {
+    ticks = [0, 50000, 100000, 150000, 200000, 250000, 300000, 350000, 400000, 450000, 500000];
+  }
+
   const tickElements = ticks.map((tick, idx) => {
-    const tickPercentage = (tick / MAX_VALUE) * 100;
+    const tickPercentage = (tick / maxValue) * 100;
     const tickAngle = startAngle - (startAngle - endAngle) * (tickPercentage / 100);
-    const innerR = r - 15;
-    const outerR = r - 5;
+    const innerR = r - 12;
+    const outerR = r - 4;
     const x1 = cx + innerR * Math.cos(tickAngle);
     const y1 = cy - innerR * Math.sin(tickAngle);
     const x2 = cx + outerR * Math.cos(tickAngle);
     const y2 = cy - outerR * Math.sin(tickAngle);
 
     // Labels
-    const labelR = r - 35;
+    const labelR = r - 30;
     const labelX = cx + labelR * Math.cos(tickAngle);
     const labelY = cy - labelR * Math.sin(tickAngle);
-    const label = tick === 0 ? "0" : tick === 500000 ? "500K" : tick === 900000 ? "900K" : "";
+    let labelText = "";
+    if (maxValue === 900000) {
+      labelText = tick === 0 ? "0" : tick === 500000 ? "500K" : tick === 900000 ? "900K" : "";
+    } else if (maxValue === 500000) {
+      labelText = tick === 0 ? "0" : tick === 250000 ? "250K" : tick === 500000 ? "500K" : "";
+    }
 
     return (
       <g key={idx}>
@@ -152,20 +162,20 @@ function SpeedometerSVG({ value }: { value: number }) {
           x2={x2}
           y2={y2}
           stroke="#00c2ff"
-          strokeWidth="2"
+          strokeWidth="1.5"
         />
-        {label && (
+        {labelText && (
           <text
             x={labelX}
             y={labelY}
             fill="#ffffff"
-            fontSize="13"
+            fontSize="11"
             fontWeight="900"
             textAnchor="middle"
             dominantBaseline="middle"
             fontFamily="Arial"
           >
-            {label}
+            {labelText}
           </text>
         )}
       </g>
@@ -173,16 +183,16 @@ function SpeedometerSVG({ value }: { value: number }) {
   });
 
   return (
-    <svg width="320" height="280" viewBox="0 0 300 280">
+    <svg width="260" height="240" viewBox="0 0 260 240">
       {/* Background circle */}
-      <circle cx={cx} cy={cy} r={r + 10} fill="#0d1117" stroke="#232a35" strokeWidth="2" />
+      <circle cx={cx} cy={cy} r={r + 8} fill="#0d1117" stroke="#232a35" strokeWidth="1.5" />
 
       {/* Track */}
       <path
         d={trackPath}
         fill="none"
         stroke="#232a35"
-        strokeWidth="20"
+        strokeWidth="16"
         strokeLinecap="round"
       />
 
@@ -190,8 +200,8 @@ function SpeedometerSVG({ value }: { value: number }) {
       <path
         d={valuePath}
         fill="none"
-        stroke="#ff6b00"
-        strokeWidth="20"
+        stroke="#00c2ff"
+        strokeWidth="16"
         strokeLinecap="round"
       />
 
@@ -205,26 +215,41 @@ function SpeedometerSVG({ value }: { value: number }) {
         x2={needleX}
         y2={needleY}
         stroke="#eef1f6"
-        strokeWidth="4"
+        strokeWidth="3"
         strokeLinecap="round"
       />
 
       {/* Center circle */}
-      <circle cx={cx} cy={cy} r="10" fill="#eef1f6" />
-      <circle cx={cx} cy={cy} r="6" fill="#0d1117" />
+      <circle cx={cx} cy={cy} r="8" fill="#eef1f6" />
+      <circle cx={cx} cy={cy} r="5" fill="#0d1117" />
 
       {/* Value display */}
       <text
         x={cx}
-        y={cy + 50}
+        y={cy + 45}
         fill="#00c2ff"
-        fontSize="18"
+        fontSize="13"
         fontWeight="900"
         textAnchor="middle"
         fontFamily="Arial"
       >
         R$ {fmt(clamped)}
       </text>
+
+      {/* Label */}
+      {label && (
+        <text
+          x={cx}
+          y={cy + 62}
+          fill="#7c8798"
+          fontSize="10"
+          fontWeight="700"
+          textAnchor="middle"
+          fontFamily="Arial"
+        >
+          {label}
+        </text>
+      )}
     </svg>
   );
 }
@@ -675,8 +700,13 @@ export default function OverSpeed() {
             </div>
           </div>
 
-          <div className="speedometer-wrap">
-            <SpeedometerSVG value={totalFinal} />
+          <div className="speedometers-container">
+            <div className="speedometer-wrap">
+              <SpeedometerSVG value={totalFinal} maxValue={900000} label="Total a Cobrar" />
+            </div>
+            <div className="speedometer-wrap">
+              <SpeedometerSVG value={lucro} maxValue={500000} label="Lucro do Carlos" />
+            </div>
           </div>
 
           <div className="gauge-wrap">
