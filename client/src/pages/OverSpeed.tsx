@@ -289,9 +289,15 @@ export default function OverSpeed() {
   const [valorConcerto, setValorConcerto] = useState("0,00");
   const [taxaCarlos, setTaxaCarlos] = useState("5");
   const [concertoManuallyEdited, setConcertoManuallyEdited] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [engineSoundPlayed, setEngineSoundPlayed] = useState(false);
-  const [turboSoundPlayed, setTurboSoundPlayed] = useState(false);
+  const [history, setHistory] = useState<Array<{
+    id: string;
+    timestamp: string;
+    baseTotal: number;
+    totalFinal: number;
+    lucro: number;
+    sobrou: number;
+    taxaCarlos: number;
+  }>>([]);
 
   // Computed values
   const somaServicos = Array.from(selected.entries()).reduce(
@@ -314,73 +320,63 @@ export default function OverSpeed() {
     }
   }, [totalFinal, concertoManuallyEdited]);
 
-  // Sound effects for speedometer milestones
+  // Load history from localStorage
   useEffect(() => {
-    if (!soundEnabled) return;
-    
-    const totalValue = concerto;
-    const threshold50 = 450000; // 50% of 900k
-    const threshold80 = 720000; // 80% of 900k
-    
-    // Engine start sound at 50%
-    if (totalValue >= threshold50 && !engineSoundPlayed) {
-      playEngineSound();
-      setEngineSoundPlayed(true);
-    } else if (totalValue < threshold50 && engineSoundPlayed) {
-      setEngineSoundPlayed(false);
-    }
-    
-    // Turbo/acceleration sound at 80%
-    if (totalValue >= threshold80 && !turboSoundPlayed) {
-      playTurboSound();
-      setTurboSoundPlayed(true);
-    } else if (totalValue < threshold80 && turboSoundPlayed) {
-      setTurboSoundPlayed(false);
-    }
-  }, [concerto, soundEnabled, engineSoundPlayed, turboSoundPlayed]);
-
-  const playEngineSound = () => {
     try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      const gainNode = audioContext.createGain();
-      
-      oscillator.connect(gainNode);
-      gainNode.connect(audioContext.destination);
-      
-      oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.3);
-      
-      gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
-      
-      oscillator.start(audioContext.currentTime);
-      oscillator.stop(audioContext.currentTime + 0.3);
-    } catch (e) {
-      console.log('Audio not supported');
+      const saved = localStorage.getItem('overspeed_history');
+      if (saved) setHistory(JSON.parse(saved));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const saveToHistory = () => {
+    const newEntry = {
+      id: Date.now().toString(),
+      timestamp: new Date().toLocaleString('pt-BR'),
+      baseTotal,
+      totalFinal,
+      lucro,
+      sobrou,
+      taxaCarlos: Number(taxaCarlos),
+    };
+    const updated = [newEntry, ...history].slice(0, 10); // Keep last 10
+    setHistory(updated);
+    try {
+      localStorage.setItem('overspeed_history', JSON.stringify(updated));
+    } catch {
+      /* ignore */
     }
   };
 
-  const playTurboSound = () => {
-    try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      const gainNode = audioContext.createGain();
-      
-      oscillator.connect(gainNode);
-      gainNode.connect(audioContext.destination);
-      
-      oscillator.frequency.setValueAtTime(300, audioContext.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(600, audioContext.currentTime + 0.5);
-      
-      gainNode.gain.setValueAtTime(0.15, audioContext.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-      
-      oscillator.start(audioContext.currentTime);
-      oscillator.stop(audioContext.currentTime + 0.5);
-    } catch (e) {
-      console.log('Audio not supported');
-    }
+  const exportToPDF = () => {
+    const doc = `
+OVERSPEED - CALCULADORA DE REPASSE & TUNING
+${'='.repeat(50)}
+
+Data: ${new Date().toLocaleString('pt-BR')}
+
+--- RESUMO DO CÁLCULO ---
+Valor Base (Serviços): R$ ${fmt(baseTotal)}
+Taxa de Modificação: ${taxaMod}%
+Total a Cobrar: R$ ${fmt(totalFinal)}
+
+--- REPASSE ---
+Valor do Concerto: R$ ${fmt(concerto)}
+Taxa do Carlos: ${taxaCarlos}%
+Lucro do Carlos: R$ ${fmt(lucro)}
+Total que Sobrou: R$ ${fmt(sobrou)}
+
+${'='.repeat(50)}
+Gerado em ${new Date().toLocaleString('pt-BR')}
+    `;
+    const blob = new Blob([doc], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `overspeed-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const toggleService = (idx: number) => {
@@ -504,29 +500,9 @@ export default function OverSpeed() {
     <div className="overspeed-body">
       <div className="overspeed-wrap">
         {/* HEADER */}
-        <div className="overspeed-head" style={{ position: 'relative' }}>
+        <div className="overspeed-head">
           <h1>OVERSPEED</h1>
           <p>Calculadora de Repasse &amp; Tuning</p>
-          <button
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            style={{
-              position: 'absolute',
-              top: '10px',
-              right: '10px',
-              background: 'rgba(255,255,255,0.2)',
-              border: '1px solid rgba(255,255,255,0.3)',
-              color: '#fff',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              cursor: 'pointer',
-              fontSize: '12px',
-              fontWeight: 'bold',
-              transition: 'all 0.2s'
-            }}
-            title={soundEnabled ? 'Desativar sons' : 'Ativar sons'}
-          >
-            {soundEnabled ? '🔊 SOM' : '🔇 MUDO'}
-          </button>
         </div>
 
         {/* SECTION 1 — Tabela de Serviços */}
@@ -815,6 +791,112 @@ export default function OverSpeed() {
             <div className="gauge-value">{Number(taxaCarlos)}%</div>
           </div>
         </div>
+
+        {/* ACTION BUTTONS */}
+        <div style={{
+          display: 'flex',
+          gap: '12px',
+          marginBottom: '20px',
+          justifyContent: 'center',
+          flexWrap: 'wrap'
+        }}>
+          <button
+            onClick={saveToHistory}
+            style={{
+              background: '#00c2ff',
+              color: '#0b0e13',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '10px 20px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 'bold',
+              letterSpacing: '0.5px',
+              transition: 'all 0.2s',
+              textTransform: 'uppercase'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+          >
+            💾 Salvar no Histórico
+          </button>
+          <button
+            onClick={exportToPDF}
+            style={{
+              background: '#3ddc84',
+              color: '#0b0e13',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '10px 20px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 'bold',
+              letterSpacing: '0.5px',
+              transition: 'all 0.2s',
+              textTransform: 'uppercase'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+          >
+            📄 Exportar para Arquivo
+          </button>
+        </div>
+
+        {/* HISTORY */}
+        {history.length > 0 && (
+          <div style={{
+            background: 'linear-gradient(180deg, var(--panel-2), var(--panel))',
+            border: '1px solid var(--line)',
+            borderRadius: '14px',
+            padding: '20px',
+            marginBottom: '20px'
+          }}>
+            <div style={{
+              fontSize: '12px',
+              fontWeight: 'bold',
+              letterSpacing: '1.5px',
+              textTransform: 'uppercase',
+              color: '#ffffff',
+              marginBottom: '12px'
+            }}>
+              📋 Últimos Cálculos
+            </div>
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              maxHeight: '300px',
+              overflowY: 'auto'
+            }}>
+              {history.map((entry) => (
+                <div
+                  key={entry.id}
+                  style={{
+                    background: 'rgba(0,194,255,0.05)',
+                    border: '1px solid var(--line)',
+                    borderRadius: '8px',
+                    padding: '10px',
+                    fontSize: '11px',
+                    color: '#7c8798',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                  }}
+                  onClick={() => {
+                    setValorConcerto(fmt(entry.totalFinal));
+                    setConcertoManuallyEdited(true);
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0,194,255,0.1)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(0,194,255,0.05)')}
+                >
+                  <div style={{ color: '#00c2ff', fontWeight: 'bold', marginBottom: '4px' }}>
+                    {entry.timestamp}
+                  </div>
+                  <div>Total: R$ {fmt(entry.totalFinal)} | Lucro: R$ {fmt(entry.lucro)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <footer className="overspeed-footer">
           OverSpeed &middot; painel de repasse gerado a partir da planilha
