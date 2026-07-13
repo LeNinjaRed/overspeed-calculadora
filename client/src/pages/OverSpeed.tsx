@@ -289,6 +289,9 @@ export default function OverSpeed() {
   const [valorConcerto, setValorConcerto] = useState("0,00");
   const [taxaCarlos, setTaxaCarlos] = useState("5");
   const [concertoManuallyEdited, setConcertoManuallyEdited] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [engineSoundPlayed, setEngineSoundPlayed] = useState(false);
+  const [turboSoundPlayed, setTurboSoundPlayed] = useState(false);
 
   // Computed values
   const somaServicos = Array.from(selected.entries()).reduce(
@@ -310,6 +313,75 @@ export default function OverSpeed() {
       setValorConcerto(fmt(totalFinal));
     }
   }, [totalFinal, concertoManuallyEdited]);
+
+  // Sound effects for speedometer milestones
+  useEffect(() => {
+    if (!soundEnabled) return;
+    
+    const totalValue = concerto;
+    const threshold50 = 450000; // 50% of 900k
+    const threshold80 = 720000; // 80% of 900k
+    
+    // Engine start sound at 50%
+    if (totalValue >= threshold50 && !engineSoundPlayed) {
+      playEngineSound();
+      setEngineSoundPlayed(true);
+    } else if (totalValue < threshold50 && engineSoundPlayed) {
+      setEngineSoundPlayed(false);
+    }
+    
+    // Turbo/acceleration sound at 80%
+    if (totalValue >= threshold80 && !turboSoundPlayed) {
+      playTurboSound();
+      setTurboSoundPlayed(true);
+    } else if (totalValue < threshold80 && turboSoundPlayed) {
+      setTurboSoundPlayed(false);
+    }
+  }, [concerto, soundEnabled, engineSoundPlayed, turboSoundPlayed]);
+
+  const playEngineSound = () => {
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.3);
+      
+      gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+      
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.3);
+    } catch (e) {
+      console.log('Audio not supported');
+    }
+  };
+
+  const playTurboSound = () => {
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.setValueAtTime(300, audioContext.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(600, audioContext.currentTime + 0.5);
+      
+      gainNode.gain.setValueAtTime(0.15, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+      
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.5);
+    } catch (e) {
+      console.log('Audio not supported');
+    }
+  };
 
   const toggleService = (idx: number) => {
     if (editMode) return;
@@ -432,9 +504,29 @@ export default function OverSpeed() {
     <div className="overspeed-body">
       <div className="overspeed-wrap">
         {/* HEADER */}
-        <div className="overspeed-head">
+        <div className="overspeed-head" style={{ position: 'relative' }}>
           <h1>OVERSPEED</h1>
           <p>Calculadora de Repasse &amp; Tuning</p>
+          <button
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            style={{
+              position: 'absolute',
+              top: '10px',
+              right: '10px',
+              background: 'rgba(255,255,255,0.2)',
+              border: '1px solid rgba(255,255,255,0.3)',
+              color: '#fff',
+              borderRadius: '6px',
+              padding: '6px 10px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 'bold',
+              transition: 'all 0.2s'
+            }}
+            title={soundEnabled ? 'Desativar sons' : 'Ativar sons'}
+          >
+            {soundEnabled ? '🔊 SOM' : '🔇 MUDO'}
+          </button>
         </div>
 
         {/* SECTION 1 — Tabela de Serviços */}
@@ -662,6 +754,21 @@ export default function OverSpeed() {
         <div className="card">
           <div className="row">
             <div className="field">
+              <label className="overspeed-label">Taxa do Carlos</label>
+              <div className="inputbox">
+                <input
+                  type="number"
+                  className="overspeed-input"
+                  min={0}
+                  max={100}
+                  step="0.1"
+                  value={taxaCarlos}
+                  onChange={(e) => setTaxaCarlos(e.target.value)}
+                />
+                <span className="suffix">%</span>
+              </div>
+            </div>
+            <div className="field">
               <label className="overspeed-label">Valor do Concerto</label>
               <div className="inputbox">
                 <input
@@ -676,21 +783,6 @@ export default function OverSpeed() {
                   onBlur={handleConcertoBlur}
                 />
                 <span className="suffix">R$</span>
-              </div>
-            </div>
-            <div className="field">
-              <label className="overspeed-label">Taxa do Carlos</label>
-              <div className="inputbox">
-                <input
-                  type="number"
-                  className="overspeed-input"
-                  min={0}
-                  max={100}
-                  step="0.1"
-                  value={taxaCarlos}
-                  onChange={(e) => setTaxaCarlos(e.target.value)}
-                />
-                <span className="suffix">%</span>
               </div>
             </div>
           </div>
