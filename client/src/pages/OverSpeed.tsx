@@ -128,29 +128,30 @@ export default function OverSpeed() {
     return JSON.parse(JSON.stringify(DEFAULT_SERVICES));
   });
 
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Map<number, number>>(new Map());
   const [editMode, setEditMode] = useState(false);
   const [editValues, setEditValues] = useState<
     Record<number, { max: number; min: number }>
   >({});
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
 
   // Form state
   const [tunningCarro, setTunningCarro] = useState("0,00");
   const [temTunning, setTemTunning] = useState(false);
-  const [taxaMod, setTaxaMod] = useState("140");
+  const [taxaMod, setTaxaMod] = useState("150");
   const [valorConcerto, setValorConcerto] = useState("0,00");
   const [taxaCarlos, setTaxaCarlos] = useState("5");
   const [concertoManuallyEdited, setConcertoManuallyEdited] = useState(false);
 
   // Computed values
-  const somaServicos = Array.from(selected).reduce(
-    (acc, idx) => acc + services[idx].max,
+  const somaServicos = Array.from(selected.entries()).reduce(
+    (acc, [idx, qty]) => acc + services[idx].max * qty,
     0
   );
   const tunning = parseBR(tunningCarro);
   const baseTotal = somaServicos + tunning;
   const tMod = Number(taxaMod) / 100;
-  const totalFinal = temTunning ? baseTotal * tMod : baseTotal;
+  const totalFinal = baseTotal * tMod;
   const concerto = parseBR(valorConcerto);
   const tCarlos = Number(taxaCarlos) / 100;
   const lucro = concerto * tCarlos;
@@ -166,11 +167,39 @@ export default function OverSpeed() {
   const toggleService = (idx: number) => {
     if (editMode) return;
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
+      const next = new Map(prev);
+      if (next.has(idx)) {
+        next.delete(idx);
+        setQuantities((q) => {
+          const newQ = { ...q };
+          delete newQ[idx];
+          return newQ;
+        });
+      } else {
+        next.set(idx, 1);
+        setQuantities((q) => ({ ...q, [idx]: 1 }));
+      }
       return next;
     });
+  };
+
+  const updateQuantity = (idx: number, qty: number) => {
+    const validQty = Math.max(0, qty);
+    setQuantities((prev) => ({
+      ...prev,
+      [idx]: validQty,
+    }));
+    if (validQty > 0 && !selected.has(idx)) {
+      setSelected((prev) => new Map(prev).set(idx, validQty));
+    } else if (validQty === 0 && selected.has(idx)) {
+      setSelected((prev) => {
+        const next = new Map(prev);
+        next.delete(idx);
+        return next;
+      });
+    } else if (validQty > 0) {
+      setSelected((prev) => new Map(prev).set(idx, validQty));
+    }
   };
 
   const handleEditPencil = () => {
@@ -252,14 +281,6 @@ export default function OverSpeed() {
     setValorConcerto(fmt(parseBR(valorConcerto)));
   };
 
-  const taxaModHint = temTunning
-    ? "(aplicada sobre o valor do concerto)"
-    : "(ativa somente com tunning)";
-
-  const cobrarLabel = temTunning
-    ? "Total a Cobrar (Valor do Concerto × Taxa de Modificação)"
-    : "Total a Cobrar (Valor do Concerto — sem tunning)";
-
   return (
     <div className="overspeed-body">
       <div className="overspeed-wrap">
@@ -299,62 +320,76 @@ export default function OverSpeed() {
               (
                 s: { nome: string; max: number; min: number },
                 idx: number
-              ) => (
-                <div
-                  key={idx}
-                  className={`svc${selected.has(idx) ? " active" : ""}${
-                    editMode ? " editing" : ""
-                  }`}
-                  onClick={() => toggleService(idx)}
-                >
-                  {editMode ? (
-                    <>
-                      <b>{s.nome}</b>
-                      <div className="svc-edit-row">
-                        Max R${" "}
-                        <input
-                          type="number"
-                          step="1"
-                          value={editValues[idx]?.max ?? s.max}
-                          onChange={(e) =>
-                            setEditValues((prev) => ({
-                              ...prev,
-                              [idx]: {
-                                max: Number(e.target.value) || 0,
-                                min: prev[idx]?.min ?? s.min,
-                              },
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="svc-edit-row">
-                        Min R${" "}
-                        <input
-                          type="number"
-                          step="1"
-                          value={editValues[idx]?.min ?? s.min}
-                          onChange={(e) =>
-                            setEditValues((prev) => ({
-                              ...prev,
-                              [idx]: {
-                                max: prev[idx]?.max ?? s.max,
-                                min: Number(e.target.value) || 0,
-                              },
-                            }))
-                          }
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <b>{s.nome}</b>
-                      <span className="range">
-                        Max <em>R$ {fmt(s.max)}</em> · Min R$ {fmt(s.min)}
-                      </span>
-                    </>
-                  )}
-                </div>
-              )
+              ) => {
+                const qty = quantities[idx] || (selected.has(idx) ? 1 : 0);
+                return (
+                  <div
+                    key={idx}
+                    className={`svc${selected.has(idx) ? " active" : ""}${
+                      editMode ? " editing" : ""
+                    }`}
+                  >
+                    {editMode ? (
+                      <>
+                        <b>{s.nome}</b>
+                        <div className="svc-edit-row">
+                          Max R$ <input
+                            type="number"
+                            step="1"
+                            value={editValues[idx]?.max ?? s.max}
+                            onChange={(e) =>
+                              setEditValues((prev) => ({
+                                ...prev,
+                                [idx]: {
+                                  max: Number(e.target.value) || 0,
+                                  min: prev[idx]?.min ?? s.min,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="svc-edit-row">
+                          Min R$ <input
+                            type="number"
+                            step="1"
+                            value={editValues[idx]?.min ?? s.min}
+                            onChange={(e) =>
+                              setEditValues((prev) => ({
+                                ...prev,
+                                [idx]: {
+                                  max: prev[idx]?.max ?? s.max,
+                                  min: Number(e.target.value) || 0,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <b>{s.nome}</b>
+                        <span className="range">
+                          Max <em>R$ {fmt(s.max)}</em> · Min R$ {fmt(s.min)}
+                        </span>
+                        <div className="qty-input-row">
+                          <label className="qty-label">Qtd:</label>
+                          <input
+                            type="number"
+                            className="qty-input"
+                            min="0"
+                            step="1"
+                            value={qty}
+                            onChange={(e) =>
+                              updateQuantity(idx, Number(e.target.value))
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              }
             )}
           </div>
           {editMode && (
@@ -437,17 +472,16 @@ export default function OverSpeed() {
             <div className="field">
               <label className="overspeed-label">
                 Taxa de Modificação{" "}
-                <span className="hint">{taxaModHint}</span>
+                <span className="hint">(margem de lucro)</span>
               </label>
               <div className="inputbox">
                 <input
                   type="number"
                   className="overspeed-input"
                   min={0}
-                  max={100}
+                  max={500}
                   step="0.1"
                   value={taxaMod}
-                  disabled={!temTunning}
                   onChange={(e) => setTaxaMod(e.target.value)}
                 />
                 <span className="suffix">%</span>
@@ -457,7 +491,7 @@ export default function OverSpeed() {
 
           <div className="row">
             <div className="stat cobrar" style={{ flex: 1 }}>
-              <div className="k">{cobrarLabel}</div>
+              <div className="k">Total a Cobrar (Valor do Concerto × Taxa de Modificação)</div>
               <div className="v">R$ {fmt(totalFinal)}</div>
             </div>
           </div>

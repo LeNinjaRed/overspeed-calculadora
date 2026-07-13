@@ -108,8 +108,22 @@
 .svc b{display:block;font-size:14.5px;margin-bottom:8px;color:#ffffff;font-weight:900;}
 .svc .range{font-size:12px;color:#ffffff;letter-spacing:.3px;font-weight:700;line-height:1.4;}
 .svc .range em{color:var(--good);font-style:normal;font-weight:700;}
+.qty-input-row{
+  display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted);
+}
+.qty-label{
+  font-weight:700;color:#ffffff;
+}
+.qty-input{
+  width:50px;background:#0d1117;border:1px solid var(--line);color:var(--text);
+  font-size:12px;font-weight:700;padding:4px 6px;border-radius:6px;outline:none;font-family:inherit;
+}
+.qty-input:focus{border-color:var(--cyan);}
 .svc.editing{cursor:default;border-color:var(--yellow);}
 .svc.editing:hover{transform:none;}
+.svc:not(.editing) .qty-input-row{
+  pointer-events:all;
+}
 .svc-edit-row{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:var(--muted);}
 .svc-edit-row input{
   width:80px;background:#0d1117;border:1px solid var(--line);color:var(--text);
