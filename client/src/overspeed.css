@@ -219,7 +219,7 @@ input[readonly]{
 .stat .k{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;font-weight:900;}
 .stat .v{font-size:26px;font-weight:900;margin-top:6px;}
 .stat.cobrar .v{color:var(--cyan);}
-.stat.lucro .v{color:var(--yellow);}
+.stat.lucro .v{color:#00c2ff;}
 .stat.sobrou .v{color:var(--good);}
 
 /* GAUGE */
@@ -252,7 +252,7 @@ input[readonly]{
   border-radius:14px;
 }
 .gauge-caption{
-  margin-top:8px;font-size:12px;color:#ffffff;letter-spacing:1px;text-transform:uppercase;font-weight:900;
+  margin-top:8px;font-size:12px;color:#00c2ff;letter-spacing:1px;text-transform:uppercase;font-weight:900;
 }
 .gauge-value{font-size:15px;color:var(--text);font-weight:900;margin-top:2px;letter-spacing:.5px;}
 
