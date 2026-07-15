@@ -299,6 +299,35 @@ export default function OverSpeed() {
     taxaCarlos: number;
   }>>([]);
 
+  // Events state
+  const [currentTab, setCurrentTab] = useState<'calculadora' | 'eventos'>('calculadora');
+  const [events, setEvents] = useState<Array<{
+    id: string;
+    tipo: 'encontro' | 'corrida_organizada' | 'corrida_ilegal' | 'personalizado';
+    nome: string;
+    data: string;
+    local: string;
+    organizador: string;
+    descricao?: string;
+  }>>([]);
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<string | null>(null);
+  const [eventForm, setEventForm] = useState<{
+    tipo: 'encontro' | 'corrida_organizada' | 'corrida_ilegal' | 'personalizado';
+    nome: string;
+    data: string;
+    local: string;
+    organizador: string;
+    descricao: string;
+  }>({
+    tipo: 'encontro',
+    nome: '',
+    data: '',
+    local: '',
+    organizador: '',
+    descricao: ''
+  });
+
   // Computed values
   const somaServicos = Array.from(selected.entries()).reduce(
     (acc, [idx, qty]) => acc + services[idx].max * qty,
@@ -312,6 +341,14 @@ export default function OverSpeed() {
   const tCarlos = Number(taxaCarlos) / 100;
   const lucro = concerto * tCarlos;
   const sobrou = concerto - lucro;
+
+  // Load events from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('overspeed_events');
+      if (saved) setEvents(JSON.parse(saved));
+    } catch { /* ignore */ }
+  }, []);
 
   // Sync valorConcerto with totalFinal unless manually edited
   useEffect(() => {
@@ -374,7 +411,10 @@ Gerado em ${new Date().toLocaleString('pt-BR')}
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `overspeed-${Date.now()}.txt`;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('pt-BR').replace(/\//g, '-');
+    const timeStr = now.toLocaleTimeString('pt-BR').replace(/:/g, '-');
+    a.download = `NF_${dateStr}_${timeStr}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -494,6 +534,50 @@ Gerado em ${new Date().toLocaleString('pt-BR')}
 
   const handleConcertoBlur = () => {
     setValorConcerto(fmt(parseBR(valorConcerto)));
+  };
+
+  const saveEvent = () => {
+    if (!eventForm.nome || !eventForm.data || !eventForm.local || !eventForm.organizador) {
+      alert('Preencha todos os campos obrigatórios!');
+      return;
+    }
+
+    let updated;
+    if (editingEvent) {
+      updated = events.map((e) => e.id === editingEvent ? { ...e, ...eventForm } : e);
+    } else {
+      updated = [...events, { id: Date.now().toString(), ...eventForm }];
+    }
+
+    setEvents(updated);
+    try {
+      localStorage.setItem('overspeed_events', JSON.stringify(updated));
+    } catch { }
+
+    setEventForm({ tipo: 'encontro', nome: '', data: '', local: '', organizador: '', descricao: '' });
+    setShowEventForm(false);
+    setEditingEvent(null);
+  };
+
+  const deleteEvent = (id: string) => {
+    const updated = events.filter((e) => e.id !== id);
+    setEvents(updated);
+    try {
+      localStorage.setItem('overspeed_events', JSON.stringify(updated));
+    } catch { }
+  };
+
+  const startEditEvent = (event: typeof events[0]) => {
+    setEventForm({
+      tipo: event.tipo as 'encontro' | 'corrida_organizada' | 'corrida_ilegal' | 'personalizado',
+      nome: event.nome,
+      data: event.data,
+      local: event.local,
+      organizador: event.organizador,
+      descricao: event.descricao || ''
+    });
+    setEditingEvent(event.id);
+    setShowEventForm(true);
   };
 
   return (
@@ -896,6 +980,375 @@ Gerado em ${new Date().toLocaleString('pt-BR')}
               ))}
             </div>
           </div>
+        )}
+
+        {/* BUTTON TO EVENTOS TAB */}
+        <div style={{
+          display: 'flex',
+          justifyContent: 'center',
+          marginBottom: '20px'
+        }}>
+          <button
+            onClick={() => setCurrentTab('eventos')}
+            style={{
+              background: '#3ddc84',
+              color: '#0b0e13',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '12px 24px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 'bold',
+              letterSpacing: '0.5px',
+              textTransform: 'uppercase',
+              transition: 'all 0.2s'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+          >
+            🏁 Eventos
+          </button>
+        </div>
+
+        {/* EVENTOS TAB CONTENT */}
+        {currentTab === 'eventos' && (
+          <>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px'
+            }}>
+              <div style={{
+                fontSize: '12px',
+                fontWeight: 'bold',
+                letterSpacing: '1.5px',
+                textTransform: 'uppercase',
+                color: '#ffffff'
+              }}>
+                🏁 Gerenciador de Eventos
+              </div>
+              <button
+                onClick={() => setCurrentTab('calculadora')}
+                style={{
+                  background: '#00c2ff',
+                  color: '#0b0e13',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 16px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  transition: 'all 0.2s'
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+              >
+                ← Voltar
+              </button>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <button
+                onClick={() => {
+                  setShowEventForm(!showEventForm);
+                  if (showEventForm) {
+                    setEditingEvent(null);
+                    setEventForm({ tipo: 'encontro', nome: '', data: '', local: '', organizador: '', descricao: '' });
+                  }
+                }}
+                style={{
+                  background: '#00c2ff',
+                  color: '#0b0e13',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '10px 20px',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  letterSpacing: '0.5px',
+                  textTransform: 'uppercase',
+                  transition: 'all 0.2s'
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+              >
+                {showEventForm ? '❌ Cancelar' : '➕ Novo Evento'}
+              </button>
+            </div>
+
+            {showEventForm && (
+              <div style={{
+                background: 'linear-gradient(180deg, var(--panel-2), var(--panel))',
+                border: '1px solid var(--line)',
+                borderRadius: '14px',
+                padding: '20px',
+                marginBottom: '20px'
+              }}>
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Tipo de Evento</label>
+                  <select
+                    value={eventForm.tipo}
+                    onChange={(e) => setEventForm({ ...eventForm, tipo: e.target.value as any })}
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      fontWeight: 'bold',
+                      marginTop: '8px'
+                    }}
+                  >
+                    <option value="encontro">🚗 Encontro de Carro e Moto</option>
+                    <option value="corrida_organizada">🏁 Corrida Organizada</option>
+                    <option value="corrida_ilegal">⚡ Corrida Ilegal</option>
+                    <option value="personalizado">✨ Evento Personalizado</option>
+                  </select>
+                </div>
+
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Nome do Evento</label>
+                  <input
+                    type="text"
+                    value={eventForm.nome}
+                    onChange={(e) => setEventForm({ ...eventForm, nome: e.target.value })}
+                    placeholder="Ex: Encontro no Pier"
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      marginTop: '8px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Data do Evento</label>
+                  <input
+                    type="datetime-local"
+                    value={eventForm.data}
+                    onChange={(e) => setEventForm({ ...eventForm, data: e.target.value })}
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      marginTop: '8px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Local (Mapa GTA V)</label>
+                  <input
+                    type="text"
+                    value={eventForm.local}
+                    onChange={(e) => setEventForm({ ...eventForm, local: e.target.value })}
+                    placeholder="Ex: Pier, Vinewood, Pillbox Hill"
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      marginTop: '8px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Organizador</label>
+                  <input
+                    type="text"
+                    value={eventForm.organizador}
+                    onChange={(e) => setEventForm({ ...eventForm, organizador: e.target.value })}
+                    placeholder="Ex: Carlos"
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      marginTop: '8px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '15px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Descrição (Opcional)</label>
+                  <textarea
+                    value={eventForm.descricao}
+                    onChange={(e) => setEventForm({ ...eventForm, descricao: e.target.value })}
+                    placeholder="Detalhes adicionais sobre o evento"
+                    style={{
+                      width: '100%',
+                      background: 'rgba(0,194,255,0.1)',
+                      border: '1px solid var(--line)',
+                      color: '#fff',
+                      borderRadius: '8px',
+                      padding: '10px',
+                      fontSize: '13px',
+                      marginTop: '8px',
+                      minHeight: '80px',
+                      fontFamily: 'inherit',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <button
+                  onClick={saveEvent}
+                  style={{
+                    background: '#3ddc84',
+                    color: '#0b0e13',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '10px 20px',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: 'bold',
+                    letterSpacing: '0.5px',
+                    textTransform: 'uppercase',
+                    transition: 'all 0.2s',
+                    width: '100%'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                  onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+                >
+                  {editingEvent ? '✏️ Atualizar Evento' : '✅ Criar Evento'}
+                </button>
+              </div>
+            )}
+
+            {/* EVENTS LIST */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+              gap: '15px'
+            }}>
+              {events.map((event) => (
+                <div
+                  key={event.id}
+                  style={{
+                    background: 'linear-gradient(180deg, var(--panel-2), var(--panel))',
+                    border: '1px solid var(--line)',
+                    borderRadius: '14px',
+                    padding: '15px',
+                    position: 'relative'
+                  }}
+                >
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'start',
+                    marginBottom: '10px'
+                  }}>
+                    <div>
+                      <div style={{
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                        letterSpacing: '1px',
+                        textTransform: 'uppercase',
+                        color: '#00c2ff',
+                        marginBottom: '4px'
+                      }}>
+                        {event.tipo === 'encontro' ? '🚗 Encontro' : event.tipo === 'corrida_organizada' ? '🏁 Corrida Organizada' : event.tipo === 'corrida_ilegal' ? '⚡ Corrida Ilegal' : '✨ Personalizado'}
+                      </div>
+                      <div style={{
+                        fontSize: '14px',
+                        fontWeight: 'bold',
+                        color: '#ffffff',
+                        marginBottom: '8px'
+                      }}>
+                        {event.nome}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => startEditEvent(event)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#00c2ff',
+                        cursor: 'pointer',
+                        fontSize: '16px',
+                        padding: '4px 8px'
+                      }}
+                      title="Editar evento"
+                    >
+                      ✏️
+                    </button>
+                  </div>
+
+                  <div style={{ fontSize: '11px', color: '#7c8798', marginBottom: '8px' }}>
+                    <div style={{ marginBottom: '4px' }}>
+                      <strong>📅 Data:</strong> {new Date(event.data).toLocaleString('pt-BR')}
+                    </div>
+                    <div style={{ marginBottom: '4px' }}>
+                      <strong>📍 Local:</strong> {event.local}
+                    </div>
+                    <div style={{ marginBottom: '4px' }}>
+                      <strong>👤 Organizador:</strong> {event.organizador}
+                    </div>
+                    {event.descricao && (
+                      <div style={{ marginBottom: '4px' }}>
+                        <strong>📝 Descrição:</strong> {event.descricao}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => deleteEvent(event.id)}
+                    style={{
+                      background: 'rgba(255,0,0,0.1)',
+                      border: '1px solid rgba(255,0,0,0.3)',
+                      color: '#ff6b6b',
+                      borderRadius: '6px',
+                      padding: '6px 12px',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      fontWeight: 'bold',
+                      textTransform: 'uppercase',
+                      transition: 'all 0.2s',
+                      width: '100%'
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,0,0,0.2)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255,0,0,0.1)')}
+                  >
+                    🗑️ Deletar
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {events.length === 0 && !showEventForm && (
+              <div style={{
+                textAlign: 'center',
+                padding: '40px 20px',
+                color: '#7c8798',
+                fontSize: '14px'
+              }}>
+                Nenhum evento criado ainda. Clique em "➕ Novo Evento" para começar!
+              </div>
+            )}
+          </>
         )}
 
         <footer className="overspeed-footer">
