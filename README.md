@@ -2,6 +2,20 @@
 
 Calculadora web criada para a mecânica **OverSpeed** em um servidor de **RP (GTA V)**, feita para agilizar o atendimento na oficina: em vez de fazer as contas na mão a cada serviço, o mecânico monta o orçamento na tela e já sai com o valor do cliente, o repasse e o lucro calculados.
 
+## Telas do projeto
+
+**Tabela de serviços e cálculo de tuning**
+
+![Tabela de serviços e tuning da OverSpeed](docs/screenshots/calculadora.svg)
+
+**Repasse e lucro, com medidores visuais**
+
+![Repasse e lucro do Carlos com medidores](docs/screenshots/repasse.svg)
+
+**Gerenciador de eventos da mecânica**
+
+![Gerenciador de eventos](docs/screenshots/eventos.svg)
+
 ## O que ela faz
 
 - **Tabela de serviços editável** — os preços da oficina podem ser ajustados direto na interface.
